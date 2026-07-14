@@ -55,6 +55,12 @@ struct pixart_data {
     int8_t prev_sign_x;
     int8_t prev_sign_y;
 #endif
+
+#ifdef CONFIG_PMW3610_SCROLL_ADAPTIVE
+    // velocity-adaptive scroll: smoothed ball speed (counts per read, x16 fixed point)
+    int32_t scroll_speed_ema;
+    int64_t last_scroll_time;
+#endif
 };
 
 // device config data structure

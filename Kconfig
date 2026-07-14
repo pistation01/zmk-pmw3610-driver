@@ -55,6 +55,37 @@ config PMW3610_SCROLL_TICK
     help
       Scroll tick value.
 
+config PMW3610_SCROLL_ADAPTIVE
+    bool "Velocity-adaptive scroll tick"
+    default n
+    help
+      Vary the scroll tick with ball speed: sensitive (small tick) when
+      the ball moves slowly, damped (large tick) when it moves fast.
+      When enabled, PMW3610_SCROLL_TICK is ignored in favor of the
+      SLOW/FAST tick range below.
+
+config PMW3610_SCROLL_TICK_SLOW
+    int "Scroll tick at slow ball speed"
+    default 10
+    help
+      Tick used when the smoothed ball speed is at or below
+      PMW3610_SCROLL_SPEED_SLOW. Smaller = scroll starts more easily.
+
+config PMW3610_SCROLL_TICK_FAST
+    int "Scroll tick at fast ball speed"
+    default 40
+    help
+      Tick used when the smoothed ball speed is at or above
+      PMW3610_SCROLL_SPEED_FAST. Larger = fast flicks are damped more.
+
+config PMW3610_SCROLL_SPEED_SLOW
+    int "Ball speed (counts per read) at or below which the slow tick applies"
+    default 2
+
+config PMW3610_SCROLL_SPEED_FAST
+    int "Ball speed (counts per read) at or above which the fast tick applies"
+    default 12
+
 # X/Y軸のスケーリング設定を追加（PMW3610_INVERT_Yの後あたり）
 config PMW3610_X_SCALE
   int "X axis scaling factor (percentage)"

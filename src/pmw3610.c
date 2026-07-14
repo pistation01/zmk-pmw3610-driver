@@ -600,6 +600,9 @@ static int pmw3610_report_data(const struct device *dev) {
         if (input_mode_changed) {
             data->scroll_delta_x = 0;
             data->scroll_delta_y = 0;
+#ifdef CONFIG_PMW3610_SCROLL_ADAPTIVE
+            data->scroll_speed_ema = 0;
+#endif
         }
         dividor = 1; // this should be handled with the ticks rather than dividors
         break;
@@ -783,15 +786,44 @@ static int pmw3610_report_data(const struct device *dev) {
         input_report_rel(dev, INPUT_REL_X, x, false, K_FOREVER);
         input_report_rel(dev, INPUT_REL_Y, y, true, K_FOREVER);
     } else {
+#ifdef CONFIG_PMW3610_SCROLL_ADAPTIVE
+        // Velocity-adaptive scroll tick: sensitive when the ball moves
+        // slowly, damped when it moves fast. Ball speed is smoothed with
+        // an EMA (x16 fixed point) to avoid jumping between tick levels.
+        int64_t scroll_now = k_uptime_get();
+        if (scroll_now - data->last_scroll_time > 150) {
+            // idle for a while: restart from the sensitive end
+            data->scroll_speed_ema = 0;
+        }
+        data->last_scroll_time = scroll_now;
+
+        int32_t speed = abs(x) + abs(y);
+        data->scroll_speed_ema += (speed * 16 - data->scroll_speed_ema) / 4;
+
+        int32_t ema = data->scroll_speed_ema / 16;
+        int32_t tick;
+        if (ema <= CONFIG_PMW3610_SCROLL_SPEED_SLOW) {
+            tick = CONFIG_PMW3610_SCROLL_TICK_SLOW;
+        } else if (ema >= CONFIG_PMW3610_SCROLL_SPEED_FAST) {
+            tick = CONFIG_PMW3610_SCROLL_TICK_FAST;
+        } else {
+            tick = CONFIG_PMW3610_SCROLL_TICK_SLOW +
+                   (CONFIG_PMW3610_SCROLL_TICK_FAST - CONFIG_PMW3610_SCROLL_TICK_SLOW) *
+                       (ema - CONFIG_PMW3610_SCROLL_SPEED_SLOW) /
+                       (CONFIG_PMW3610_SCROLL_SPEED_FAST - CONFIG_PMW3610_SCROLL_SPEED_SLOW);
+        }
+#else
+        const int32_t tick = CONFIG_PMW3610_SCROLL_TICK;
+#endif
         data->scroll_delta_x += x;
         data->scroll_delta_y += y;
-        if (abs(data->scroll_delta_y) > CONFIG_PMW3610_SCROLL_TICK) {
+        if (abs(data->scroll_delta_y) > tick) {
             input_report_rel(dev, INPUT_REL_WHEEL,
                              data->scroll_delta_y > 0 ? PMW3610_SCROLL_Y_NEGATIVE : PMW3610_SCROLL_Y_POSITIVE,
                              true, K_FOREVER);
             data->scroll_delta_x = 0;
             data->scroll_delta_y = 0;
-        } else if (abs(data->scroll_delta_x) > CONFIG_PMW3610_SCROLL_TICK) {
+        } else if (abs(data->scroll_delta_x) > tick) {
             input_report_rel(dev, INPUT_REL_HWHEEL,
                              data->scroll_delta_x > 0 ? PMW3610_SCROLL_X_NEGATIVE : PMW3610_SCROLL_X_POSITIVE,
                              true, K_FOREVER);
